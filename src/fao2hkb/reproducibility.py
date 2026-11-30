@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
-from .schemas import SCHEMA_VERSION, DomainL3Entry, SeriesL2Entry, RecordsL1Entry
+from .schemas import SCHEMA_VERSION, DomainL3Entry, SeriesL2Entry, RecordsL1Entry, ObservationL1Entry
 
 
 # -----------------------------------------------------------------------------
@@ -238,12 +238,30 @@ def validate_hkb_jsonl(
 
     # --- RECORDS (L1)
     records_map: Dict[str, int] = {}
+    observation_ids = set()
+    snapshot_ids = set()
     for i, obj in enumerate(iter_jsonl(records_jsonl), 1):
         try:
-            e = RecordsL1Entry.model_validate(obj)
-            sk = e.identity.series_key
-            n = int(len(e.data))
-            records_map[sk] = n
+            if obj.get("kind") == "observation":
+                e = ObservationL1Entry.model_validate(obj)
+                snapshot_ids.add(e.snapshot_id)
+                if len(snapshot_ids) > 1:
+                    raise ValueError("Mixed snapshots in observation file")
+                if e.observation_id in observation_ids:
+                    raise ValueError("Duplicate observation_id")
+                observation_ids.add(e.observation_id)
+                sk = e.identity.series_key
+                if sk not in series_map or series_map[sk]["domain_key"] != e.identity.domain_key:
+                    raise ValueError("Observation domain/series mismatch")
+                records_map[sk] = records_map.get(sk, 0) + 1
+            else:
+                if obj.get("schema_version") == "2.0":
+                    raise ValueError("Schema 2 requires observation records")
+                e = RecordsL1Entry.model_validate(obj)
+                sk = e.identity.series_key
+                if sk in records_map:
+                    raise ValueError("Duplicate records bundle")
+                records_map[sk] = len(e.data)
         except Exception as ex:
             vs.ok = False
             if len(vs.records_errors) < int(max_errors):

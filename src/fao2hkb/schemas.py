@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import hashlib
+import re
 from typing import Any, Dict, List, Optional, Literal
 
 from pydantic import BaseModel, Field, ConfigDict, field_validator, model_validator
@@ -22,15 +23,15 @@ from pydantic import BaseModel, Field, ConfigDict, field_validator, model_valida
 # ─────────────────────────────────────────────────────────────
 # Schema version
 # ─────────────────────────────────────────────────────────────
-SCHEMA_VERSION: str = "v_0_1_0"
+SCHEMA_VERSION: str = "2.0"
 
 # ─────────────────────────────────────────────────────────────
 # Canon dims (3-level HKB)
 # ─────────────────────────────────────────────────────────────
 CANON_DIMS_L3_ORDER: List[str] = ["Domain", "Sub_domain", "Domain_table"]
 
-# Nota: canon actual (sin Source). Si metes Source aquí, CAMBIA series_key -> bump version.
-CANON_DIMS_L2_ORDER: List[str] = ["Area", "Item", "Element", "Unit"]
+# Schema 2: source is a dimension; codes take precedence over labels in keys.
+CANON_DIMS_L2_ORDER: List[str] = ["Area", "Item", "Element", "Unit", "Source"]
 
 # L1: sólo eje temporal; Value es medida
 CANON_DIMS_L1_ORDER: List[str] = ["Year"]
@@ -94,15 +95,23 @@ def _sha256_prefixed(payload_obj: Any) -> str:
     return f"sha256:{h}"
 
 def make_domain_key_sha256(dims_l3: Dict[str, Any]) -> str:
-    payload = {"dims_l3": canonize_dims(dims_l3, order=CANON_DIMS_L3_ORDER, keep_extras=False)}
+    payload = ({"schema_version": SCHEMA_VERSION, "provider": "FAOSTAT", "table_code": _to_clean_str(dims_l3["Table_code"])}
+               if _to_clean_str(dims_l3.get("Table_code")) else
+               {"schema_version": SCHEMA_VERSION, "dims_l3": canonize_dims(dims_l3, order=CANON_DIMS_L3_ORDER, keep_extras=False)})
     return _sha256_prefixed(payload)
 
 def make_series_key_sha256(dims_l3: Dict[str, Any], dims_l2: Dict[str, Any]) -> str:
-    payload = {
-        "dims_l3": canonize_dims(dims_l3, order=CANON_DIMS_L3_ORDER, keep_extras=False),
-        "dims_l2": canonize_dims(dims_l2, order=CANON_DIMS_L2_ORDER, keep_extras=False),
-    }
-    return _sha256_prefixed(payload)
+    identity = {}
+    for name in ("Area", "Item", "Element"):
+        code = _to_clean_str(dims_l2.get(name + "_code"))
+        identity[name] = {"code": code} if code else {"label": _to_clean_str(dims_l2.get(name))}
+    source = _to_clean_str(dims_l2.get("Source_code"))
+    identity["Source"] = {"code": source} if source else (
+        {"label": _to_clean_str(dims_l2.get("Source"))} if _to_clean_str(dims_l2.get("Source")) else None)
+    identity["Unit"] = _to_clean_str(dims_l2.get("Unit"))
+    return _sha256_prefixed({"schema_version": SCHEMA_VERSION,
+                             "domain_key": make_domain_key_sha256(dims_l3), "identity": identity})
+
 
 def build_domain_description_string(dims_l3: Dict[str, Any]) -> str:
     parts: List[str] = ["FAOSTAT domain"]
@@ -155,8 +164,8 @@ def _clean_sha256_strict(v: Any, *, field_name: str) -> str:
     if not s:
         raise ValueError(f"{field_name} cannot be empty")
     # Estricto (recomendado): exige prefijo sha256:
-    if not s.startswith("sha256:"):
-        raise ValueError(f"{field_name} must start with 'sha256:'")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", s):
+        raise ValueError(f"{field_name} must be sha256:<64 lowercase hexadecimal digits>")
     return s
 
 
@@ -333,3 +342,37 @@ def write_jsonl(path: str, rows: List[Dict[str, Any]]) -> str:
         for r in rows:
             f.write(jsonl_dumps(r) + "\n")
     return path
+
+class Provenance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    source_file_id: str = Field(pattern=r"^[0-9a-f]{64}$")
+    archive_member: str
+    row_number: int = Field(ge=1, description="One-based CSV data record, excluding header")
+
+
+class ObservationL1Entry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["observation"] = "observation"
+    schema_version: Literal["2.0"] = "2.0"
+    observation_id: str
+    snapshot_id: str
+    identity: RecordsIdentity
+    Year: int
+    Value: Optional[str]
+    Flag: Optional[str] = None
+    Note: Optional[str] = None
+    status: Literal["ok", "conflict"] = "ok"
+    provenance: List[Provenance] = Field(min_length=1)
+
+    @field_validator("observation_id", "snapshot_id")
+    @classmethod
+    def validate_digest(cls, value):
+        return _clean_sha256_strict(value, field_name="observation/snapshot ID")
+
+    @field_validator("Value")
+    @classmethod
+    def finite_decimal(cls, value):
+        from decimal import Decimal
+        if value is not None and not Decimal(value).is_finite():
+            raise ValueError("Value must be a finite decimal or null")
+        return value

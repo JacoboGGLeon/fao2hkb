@@ -29,6 +29,7 @@ class SourceConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     table: int
+    table_code: Optional[str] = None
     url: str = Field(description="Official FAOSTAT Bulk Download URL (zip).")
     meta: Dict[str, Any] = Field(default_factory=dict)
 
@@ -71,10 +72,10 @@ class BuildConfig(BaseModel):
     year_col: str = "Year"
     value_col: str = "Value"
 
-    # Columns to drop (regex). Default drops common FAOSTAT Source/Code/Flag/Note/Unnamed columns.
-    drop_columns_regex: str = r".*(Source|Code|Flag|Note|Unnamed).*"
+    # Legacy option: schema 2 always preserves identity and evidence columns.
+    drop_columns_regex: str = r".*Unnamed.*"
 
-    # L2 dims used to compute series_key
+    # Legacy option: schema 2 uses the fixed, versioned identity contract.
     dims_l2: List[str] = Field(default_factory=lambda: ["Area", "Item", "Element", "Unit"])
 
     filters: FiltersConfig = Field(default_factory=FiltersConfig)

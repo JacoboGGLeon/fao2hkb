@@ -1,0 +1,18 @@
+{
+  "counts": {
+    "domains": 2,
+    "series": 891,
+    "records": 49566
+  },
+  "audit": {
+    "source_rows": 49566,
+    "exact_duplicates_removed": 0,
+    "conflict_periods": 0,
+    "conflict_observations": 0,
+    "filtered_observations": 0
+  },
+  "source_output_multiset_equal": true,
+  "hashes_verified": true,
+  "schema_validation": true,
+  "snapshot_id": "sha256:ac582458a025020df2f4b9bb7149541263b0a36dd808538a3bc892feedc6ca67"
+}

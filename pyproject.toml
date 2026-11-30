@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "fao2hkb"
-version = "0.1.0"
+version = "0.2.0rc1"
 description = "FAOSTAT Bulk Downloads → Hierarchical Knowledge Base (HKB) generator."
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [{name = "Jacobo Gerardo González León"}]
 dependencies = [
   "pydantic>=2.6",
@@ -37,6 +38,10 @@ dev = [
   "ruff",
   "pytest",
 ]
+
+[project.urls]
+Homepage = "https://github.com/JacoboGGLeon/fao2hkb"
+Issues = "https://github.com/JacoboGGLeon/fao2hkb/issues"
 
 [project.scripts]
 fao2hkb = "fao2hkb.cli:main"

@@ -1,3 +1,9 @@
+> **0.2.0rc1 / schema 2.0:** source-aware identities and evidence-preserving observations.
+> This is a breaking artifact format change. Regenerate from original CSV archives
+> into a new run directory. See [schema 2](docs/schema-v2.md) and
+> [release instructions](docs/release-0.2.0rc1.md).
+> The historical construction notebook describes v1.
+
 # FAO2HKB  
 **FAOSTAT Bulk Downloads → Hierarchical Knowledge Base (HKB) Generator**
 
@@ -99,28 +105,15 @@ embeddings:
 
 ---
 
-## 🧱 HKB Schema (Summary)
+## HKB Schema 2.0
 
-```
-L3: {
-  "Domain": "...",
-  "Sub_domain": "...",
-  "Domain_table": "GT or QI"
-}
+- **L3 DOMAIN.jsonl:** table context identified by provider and table code.
+- **L2 SERIES.jsonl:** identities use area, item and element codes, unit and source code.
+- **L1 RECORDS.jsonl:** one observation per line with decimal value, flag, note and original CSV references.
 
-L2: {
-  "series_key": "...",
-  "Area": "...", "Item": "...", "Element": "...", "Unit": "...",
-  "description": "text",
-  "embedding": [vector if any]
-}
-
-L1: [
-  {"Year": 1961, "Value": ...},
-  {"Year": 1962, "Value": ...},
-  ...
-]
-```
+FAO TIER 1 and UNFCCC observations are separate series. Conflicting values are
+retained and marked, rather than silently overwritten. Exact duplicate rows
+retain all provenance references. See the [complete schema and migration guide](docs/schema-v2.md).
 
 ---
 
