@@ -260,10 +260,23 @@ class HKBDataViz:
     # -------------------------------------------------------------------------
     def get_records_by_series_key(self, series_key: str) -> RecordsL1Entry:
         path = self._records_path()
+        from .schemas import ObservationL1Entry, RecordItem, RecordsIdentity
+        observations = []
+        domain_key = None
         for obj in iter_jsonl(path):
-            e = RecordsL1Entry.model_validate(obj)
-            if e.identity.series_key == series_key:
-                return e
+            if obj.get("kind") == "observation":
+                e = ObservationL1Entry.model_validate(obj)
+                if e.identity.series_key == series_key:
+                    if e.status == "conflict" or any(r.Year == e.Year for r in observations):
+                        raise ValueError("Series has multiple observations per year; resolve explicitly before plotting")
+                    domain_key = e.identity.domain_key
+                    observations.append(RecordItem(Year=e.Year, Value=e.Value))
+            else:
+                e = RecordsL1Entry.model_validate(obj)
+                if e.identity.series_key == series_key:
+                    return e
+        if observations:
+            return RecordsL1Entry(identity=RecordsIdentity(domain_key=domain_key, series_key=series_key), data=observations)
         raise KeyError(f"series_key no encontrado en RECORDS.jsonl: {series_key}")
 
     # -------------------------------------------------------------------------

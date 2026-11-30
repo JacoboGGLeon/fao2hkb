@@ -11,7 +11,7 @@ io:
 
 build:
   include_codes: true
-  drop_columns_regex: ".*(Source|Flag|Note|Unnamed).*"
+  drop_columns_regex: ".*Unnamed.*"
 
 embeddings:
   enabled: true
@@ -32,6 +32,7 @@ reproducibility:
 
 sources:
   - table: 1
+    table_code: GT
     url: https://bulks-faostat.fao.org/production/Emissions_Totals_E_All_Data_(Normalized).zip
     meta:
       Domain: 'Climate Change: Agrifood systems emissions'
@@ -39,6 +40,7 @@ sources:
       Domain_table: Emissions totals
 
   - table: 2
+    table_code: QI
     url: "https://bulks-faostat.fao.org/production/Production_Indices_E_All_Data_(Normalized).zip"
     meta:
       Domain: "Production"

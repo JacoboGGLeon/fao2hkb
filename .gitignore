@@ -25,3 +25,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 MAPPING.md
+# Distribution builds and tests
+dist/
+build/
+.pytest_cache/
